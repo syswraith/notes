@@ -297,6 +297,7 @@ class _LeadingBlockquoteParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
         self.found = False
+        self.closed = False
         self.depth = 0
         self.failed = False
         self.inner: list[str] = []
@@ -306,7 +307,7 @@ class _LeadingBlockquoteParser(HTMLParser):
     def _emit(self, raw: str):
         if self.failed:
             return
-        if self.depth:
+        if self.found and not self.closed:
             self.inner.append(raw)
         elif self.found:
             self.after.append(raw)
@@ -324,7 +325,7 @@ class _LeadingBlockquoteParser(HTMLParser):
             else:
                 self.failed = True
             return
-        if tag.lower() == "blockquote":
+        if not self.closed and tag.lower() == "blockquote":
             self.depth += 1
         self._emit(raw)
 
@@ -339,9 +340,10 @@ class _LeadingBlockquoteParser(HTMLParser):
     def handle_endtag(self, tag: str):
         if self.failed or not self.found:
             return
-        if tag.lower() == "blockquote":
+        if not self.closed and tag.lower() == "blockquote":
             self.depth -= 1
             if self.depth == 0:
+                self.closed = True
                 return
         self._emit(f"</{tag}>")
 
